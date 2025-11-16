@@ -3,3 +3,4 @@
 /.project
 /debug.keystore
 /.settings
+**/__pycache__
