@@ -25,7 +25,6 @@
         
         <activity
             android:name=".AssistantActivity"
-            android:theme="@style/AssistantTheme"
             android:exported="true">
             <intent-filter>
             	<category android:name="android.intent.category.DEFAULT" />

@@ -1,4 +1,4 @@
-package io.libdmmy.huk;
+package io.libdmmy.huk.utils;
 
 import android.app.KeyguardManager;
 import android.content.Context;

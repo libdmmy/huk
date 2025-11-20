@@ -3,7 +3,4 @@
     <style name="AppTheme" parent="@android:style/Theme.Material">
         
     </style>
-    <style name="AssistantTheme" parent="@android:style/Theme.Material.Dialog.NoActionBar">
-        
-    </style>
 </resources>
