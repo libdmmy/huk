@@ -15,6 +15,7 @@ ANDROID_JAR = '/home/dmy/coding/!toolchains/android/android-13/android.jar'
 BUILD_FOLDER = 'build/'
 RES_FOLDER = 'res/'
 JAVA_FOLDER = 'java/'
+LIBS_FOLDER = 'libs/'
 
 OUTPUT_APK = 'huk.apk'
 
@@ -129,13 +130,16 @@ if R_FLAG:
    print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
    exit(0)
 
+libs = [x for x in fd('libs/', ext='jar', sh=False).split()]
+
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
-   -cp {ANDROID_JAR} \\
+   -cp {":".join(libs + [ANDROID_JAR])} \\
    -d {BUILD_FOLDER}/classes \\
    {fd(JAVA_FOLDER, ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}
    {D8} \\
    {fd(f'{BUILD_FOLDER}/classes', ext='class')} \\
+   {' '.join(libs)} \\
    --lib {ANDROID_JAR} \\
    --output {BUILD_FOLDER}/''',
    title='compiling java...')
@@ -167,5 +171,5 @@ if INSTALL_FLAG:
        r(f'cat {BUILD_FOLDER}/{OUTPUT_APK} | su -c pm install -S $(wc -c {BUILD_FOLDER}/{OUTPUT_APK})', title='installing...')
     else:
        r(f'adb install {BUILD_FOLDER}/{OUTPUT_APK}',
-       title='sideloading...')
+       title='sideloading...', stdout=null)
 
