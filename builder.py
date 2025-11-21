@@ -7,8 +7,6 @@ import sys
 import time
 from pathlib import Path
 
-import colorama
-
 # ===== DEFAULT CONFIGURATION =====
 ANDROID_JAR = '/home/dmy/coding/!toolchains/android/android-13/android.jar'
 
@@ -62,7 +60,13 @@ INSTALL_FLAG = '-i' in sys.argv
 
 
 # ===== COLORS =====
-er = colorama.Fore.RED + '[E] ' + colorama.Fore.RESET
+CRD   = '\033[31m' # red
+CGRN   = '\033[32m' # green
+CGRAY = '\033[90m' # gray
+CRST  = '\033[0m' # reset
+CBLD  = '\033[1m' # bold
+
+er = CRD + '[E] ' + CRST
 
 
 # ===== HELPERS =====
@@ -77,7 +81,7 @@ def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=Non
         for i in censor:
             title = title.replace(i, '<SECRET>')
     
-    print(colorama.Fore.LIGHTBLACK_EX + '> ' + title + colorama.Fore.RESET)
+    print(CGRAY + '> ' + title + CRST)
     try:
         subprocess.run(args, shell=True, check=True, stdin=stdin, stdout=stdout, stderr=stderr)
     except subprocess.CalledProcessError as e:
@@ -143,7 +147,7 @@ if R_FLAG:
    files = fd(f'{BUILD_FOLDER}/generated', ext='java', sh=False)
    files = ''.join(files) if len(files) == 1 else files
 
-   print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
+   print(CGRN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + CRST)
    exit(0)
 
 libs = fd('libs/', ext='jar', sh=False).split()
@@ -183,7 +187,7 @@ r(f'''{AAPT} package \\
 built_time = round(time.time() - start_time, 2)
 
 s = '' if VERBOSE_FLAG else '\n'
-print(colorama.Fore.GREEN + f'{s}built in {built_time} seconds: {BUILD_FOLDER.rstrip('/')}/{OUTPUT_APK}' + colorama.Fore.RESET)
+print(CGRN + f'{s}built in {built_time} seconds: {BUILD_FOLDER.rstrip('/')}/{OUTPUT_APK}' + CRST)
 
 if INSTALL_FLAG:
     if 'ANDROID_ROOT' in os.environ:
