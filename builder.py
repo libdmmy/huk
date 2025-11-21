@@ -115,6 +115,9 @@ s = '' if VERBOSE_FLAG else '\n'
 print(colorama.Fore.GREEN + f'{s}built in {built_time} seconds: {BUILD_FOLDER.rstrip('/')}/{OUTPUT_APK}' + colorama.Fore.RESET)
 
 if INSTALL_FLAG:
-    r(f'adb install {BUILD_FOLDER}/{OUTPUT_APK}',
+    if 'ANDROID_ROOT' in os.environ:
+       r(f'cat {BUILD_FOLDER}/{OUTPUT_APK} | su -c pm install -S $(wc -c {BUILD_FOLDER}/{OUTPUT_APK})', title='installing...')
+    else:
+       r(f'adb install {BUILD_FOLDER}/{OUTPUT_APK}',
        title='sideloading...')
 
