@@ -17,6 +17,7 @@ RES_FOLDER = 'res/'
 JAVA_FOLDER = 'java/'
 LIBS_FOLDER = 'libs/'
 
+# will be placed in {BUILD_FOLDER}
 OUTPUT_APK = 'huk.apk'
 
 KEYSTORE = {
@@ -32,37 +33,44 @@ D8 = 'd8'
 
 AAPT = 'aapt'
 AAPT_FLAGS = ''
-AAPT_R_FLAGS = ''
-AAPT_P_FLAGS = ''
+AAPT_R_FLAGS = '' # on R.java stage
+AAPT_P_FLAGS = '' # on package stage
 
 APKSIGNER_FLAGS = '--min-sdk-version 30'
 ZIPALIGN_FLAGS = ''
 
+# TODO: add support for windows
 DEV_NULL_SHELL = '> /dev/null'
 
+# import custom config, to not expose keystore pswd for example
 if Path('custom_conf.py').exists():
   from custom_conf import * # type: ignore
 
+# by default, the code will be compiled in a good old 1.8 level
 if '-source' not in JAVAC_FLAGS:
-  JAVAC_FLAGS += '-source 1.8 '
-  
+  JAVAC_FLAGS += ' -source 1.8 '  
 if '-target' not in JAVAC_FLAGS:
-  JAVAC_FLAGS += '-target 1.8 '
+  JAVAC_FLAGS += ' -target 1.8 '
 
 JAVAC_FLAGS = JAVAC_FLAGS.strip()
 
-# ===== END =====
 
+# ===== CLI =====
 VERBOSE_FLAG = '-v' in sys.argv
 R_FLAG = '-R' in sys.argv
 INSTALL_FLAG = '-i' in sys.argv
 
+
+# ===== COLORS =====
 er = colorama.Fore.RED + '[E] ' + colorama.Fore.RESET
 
+
+# ===== HELPERS =====
 from typing import IO, Any, TypeAlias
 null = open(os.devnull, 'w')
 _FILE: TypeAlias = None | int | IO[Any]
 
+# prints '> doing smth' to the terminal
 def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=None, stderr: _FILE=None):
     if title == '' or VERBOSE_FLAG:
         title = ''.join(args)
@@ -77,6 +85,7 @@ def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=Non
 
     if VERBOSE_FLAG: print()
 
+# 'fd --extension class . build/classes', but in python and the sh version
 def fd(where, ext='', sh=True):
    if sh and shutil.which('fd') != None:
       return f'$(fd {"--extension " + ext if ext.strip() != "" else ""} . {where})'
@@ -89,8 +98,11 @@ def fd(where, ext='', sh=True):
 
    return ' '.join(ar)
 
+
+# ===== BUILD PROCESS =====
 start_time = time.time()
 
+# starting over
 if Path(BUILD_FOLDER).exists():
    shutil.rmtree(BUILD_FOLDER)
 
@@ -98,6 +110,7 @@ os.mkdir(f'{BUILD_FOLDER}/')
 os.mkdir(f'{BUILD_FOLDER}/classes')
 os.mkdir(f'{BUILD_FOLDER}/generated')
 
+# ensure we have a keystore
 if not Path(KEYSTORE['path']).exists():
    if KEYSTORE['path'] == 'debug.keystore':
       r(f'''keytool -genkey -v \
@@ -113,6 +126,7 @@ if not Path(KEYSTORE['path']).exists():
       print(er + f'custom keystore ({KEYSTORE['path']}) was not found!')
       exit(1)
 
+# create R.java with all the resources' ids
 r(f'''{AAPT} package \\
    -f -m {AAPT_FLAGS} {AAPT_R_FLAGS} \\
    -J {BUILD_FOLDER}/generated \\
@@ -121,6 +135,8 @@ r(f'''{AAPT} package \\
    -I {ANDROID_JAR}''',
    title='analyzing resources...')
 
+# if we only asked to create R.java
+# './builder.py -R'
 if R_FLAG:
    built_time = time.time()
 
@@ -130,8 +146,9 @@ if R_FLAG:
    print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
    exit(0)
 
-libs = [x for x in fd('libs/', ext='jar', sh=False).split()]
+libs = fd('libs/', ext='jar', sh=False).split()
 
+# compile all the java and convert to dex
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
    -cp {":".join(libs + [ANDROID_JAR])} \\
@@ -144,6 +161,7 @@ r(f'''{JAVAC} \\
    --output {BUILD_FOLDER}/''',
    title='compiling java...')
 
+# create apk, add classes.dex to it, zipalign and sign it
 r(f'''{AAPT} package \\
    -f -m {AAPT_FLAGS} {AAPT_P_FLAGS} \\
    -S {RES_FOLDER} \\
@@ -161,6 +179,7 @@ r(f'''{AAPT} package \\
    --out {BUILD_FOLDER}/{OUTPUT_APK} {BUILD_FOLDER}/app.unsigned.apk''',
    title='making apk...', censor=[KEYSTORE['pwd'], KEYSTORE['alias_pwd']])
 
+# that's it
 built_time = round(time.time() - start_time, 2)
 
 s = '' if VERBOSE_FLAG else '\n'
@@ -168,8 +187,10 @@ print(colorama.Fore.GREEN + f'{s}built in {built_time} seconds: {BUILD_FOLDER.rs
 
 if INSTALL_FLAG:
     if 'ANDROID_ROOT' in os.environ:
+       # happens if building on android device (like in termux)
        r(f'cat {BUILD_FOLDER}/{OUTPUT_APK} | su -c pm install -S $(wc -c {BUILD_FOLDER}/{OUTPUT_APK})', title='installing...')
     else:
+       # otherwise install it via adb
        r(f'adb install {BUILD_FOLDER}/{OUTPUT_APK}',
        title='sideloading...', stdout=null)
 
