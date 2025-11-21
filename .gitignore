@@ -1,6 +1,12 @@
+# huk build system
 /build/
+/debug.keystore
+/custom_conf.py
+
+# eclipse
+/.settings
 /.classpath
 /.project
-/debug.keystore
-/.settings
+
+# python's bullshit
 **/__pycache__
