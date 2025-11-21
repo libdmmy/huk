@@ -22,7 +22,11 @@ def strip_slashes(s):
       if o == s:
          return s
 
-def r(args, silent=False, title='', censor: list[str]=[]):
+from typing import IO, Any, TypeAlias
+null = open(os.devnull, 'w')
+_FILE: TypeAlias = None | int | IO[Any]
+
+def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=None, stderr: _FILE=None):
     if title == '' or VERBOSE_FLAG:
         title = ''.join(args)
         for i in censor:
@@ -31,12 +35,7 @@ def r(args, silent=False, title='', censor: list[str]=[]):
     
     print(colorama.Fore.LIGHTBLACK_EX + '> ' + title + colorama.Fore.RESET)
     try:
-        fargs = {}
-
-        if silent:
-            fargs['stdout'] = open(os.devnull, 'w')
-
-        subprocess.run(args, shell=True, check=True, **fargs)
+        subprocess.run(args, shell=True, check=True, stdin=stdin, stdout=stdout, stderr=stderr)
     except subprocess.CalledProcessError as e:
         e(e.returncode)
 

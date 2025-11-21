@@ -8,6 +8,19 @@ JAVA_FOLDER = 'java/'
 
 OUTPUT_APK = 'huk.apk'
 
+'''
+generate via command:
+
+keytool -genkey -v \
+  -keystore debug.keystore \
+  -alias android \
+  -storepass android \
+  -keypass android \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -dname "CN=Android Debug,O=Android,C=US"
+'''
 KEYSTORE = {
   'path': 'debug.keystore',
   'pwd': 'android',
