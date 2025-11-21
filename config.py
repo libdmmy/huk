@@ -15,5 +15,7 @@ KEYSTORE = {
   'alias_pwd': 'android',
 }
 
+DEV_NULL_SHELL = '> /dev/null'
+
 if Path('custom_conf.py').exists():
   from custom_conf import * # type: ignore

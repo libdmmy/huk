@@ -9,9 +9,17 @@ from pathlib import Path
 
 import colorama
 
-def r(args, silent=False, title=''):
-    if title == '' or '-v' in sys.argv:
+VERBOSE_FLAG = '-v' in sys.argv
+R_FLAG = '-R' in sys.argv
+INSTALL_FLAG = '-i' in sys.argv
+
+e = sys.exit
+
+def r(args, silent=False, title='', censor: list[str]=[]):
+    if title == '' or VERBOSE_FLAG:
         title = ''.join(args)
+        for i in censor:
+            title = title.replace(i, '<SECRET>')
     
     print(colorama.Fore.LIGHTBLACK_EX + '> ' + title + colorama.Fore.RESET)
     try:
@@ -22,10 +30,12 @@ def r(args, silent=False, title=''):
 
         subprocess.run(args, shell=True, check=True, **fargs)
     except subprocess.CalledProcessError as e:
-        sys.exit(e.returncode)
+        e(e.returncode)
 
-def fd(where, ext=''):
-   if shutil.which('fd') != None:
+    if VERBOSE_FLAG: print()
+
+def fd(where, ext='', sh=True):
+   if sh and shutil.which('fd') != None:
       return f'$(fd {"--extension " + ext if ext.strip() != "" else ""} . {where})'
    
    ar = list(set([str(x) for x in Path(where).rglob(f'*.{ext}' if ext.strip() != '' else '*')]))
@@ -35,17 +45,14 @@ def fd(where, ext=''):
    ar = [x.replace('$', '\\$') for x in ar]
 
    return ' '.join(ar)
-
-def rm(f):
-    f = Path(f)
-    if f.exists():
-        f.unlink()
     
 from config import *
 
 start_time = time.time()
 
-shutil.rmtree(f'{BUILD_FOLDER}/')
+if Path(BUILD_FOLDER).exists():
+   shutil.rmtree(BUILD_FOLDER)
+
 os.mkdir(f'{BUILD_FOLDER}/')
 os.mkdir(f'{BUILD_FOLDER}/classes')
 os.mkdir(f'{BUILD_FOLDER}/generated')
@@ -56,49 +63,51 @@ r(f'''{AAPT} package \\
    -M AndroidManifest.xml \\
    -S res \\
    -I {ANDROID_JAR}''',
-   title='generating R.java...')
+   title='analyzing resources...')
+
+if R_FLAG:
+   built_time = time.time()
+
+   files = fd(f'{BUILD_FOLDER}/generated', ext='java', sh=False)
+   files = ''.join(files) if len(files) == 1 else files
+
+   print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
+   e(0)
 
 r(f'''{JDK8_JAVAC} \\
    -source 1.8 -target 1.8 \\
    -cp {ANDROID_JAR} \\
    -d {BUILD_FOLDER}/classes \\
-   {fd('java/', ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}''',
-   title='compiling java...')
-
-r(f'''{D8} \\
+   {fd('java/', ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}
+   {D8} \\
    {fd(f'{BUILD_FOLDER}/classes', ext='class')} \\
    --lib {ANDROID_JAR} \\
    --output {BUILD_FOLDER}/''',
-   title='converting them into classes.dex...')
+   title='compiling java...')
 
 r(f'''{AAPT} package \\
    -f -m \\
    -S res/ \\
    -I {ANDROID_JAR} \\
    -M AndroidManifest.xml \\
-   -F {BUILD_FOLDER}/app.unaligned.apk''',
-   title='making apk...')
-
-os.chdir(f'{BUILD_FOLDER}')
-r(f'{AAPT} add app.unaligned.apk classes.dex', 
-   silent=True, title='adding classes.dex to apk...')
-os.chdir('..')
-
-
-r(f'''zipalign -f 4 {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk
-  apksigner sign --min-sdk-version 30 \\
+   -F {BUILD_FOLDER}/app.unaligned.apk
+   cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL}; cd ..
+   
+   zipalign -f 4 {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk
+   apksigner sign --min-sdk-version 30 \\
    --ks {KEYSTORE['path']} \\
    --ks-pass pass:{KEYSTORE['pwd']} \\
    --ks-key-alias {KEYSTORE['alias']} \\
    --key-pass pass:{KEYSTORE['alias_pwd']} \\
    --out {BUILD_FOLDER}/{OUTPUT_APK} {BUILD_FOLDER}/app.unsigned.apk''',
-   title='zipaligning and signing...')
+   title='making apk...', censor=[KEYSTORE['pwd'], KEYSTORE['alias_pwd']])
 
-built_time = time.time()
+built_time = round(time.time() - start_time, 2)
 
-print(colorama.Fore.GREEN + f'\nbuilt in {round(built_time - start_time, 2)} seconds: {BUILD_FOLDER.rstrip('/')}/{OUTPUT_APK}' + colorama.Fore.RESET)
+s = '' if VERBOSE_FLAG else '\n'
+print(colorama.Fore.GREEN + f'{s}built in {built_time} seconds: {BUILD_FOLDER.rstrip('/')}/{OUTPUT_APK}' + colorama.Fore.RESET)
 
-if '--install' in sys.argv:
+if INSTALL_FLAG:
     r(f'adb install {BUILD_FOLDER}/{OUTPUT_APK}',
        title='sideloading...')
 
