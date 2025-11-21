@@ -15,11 +15,19 @@ INSTALL_FLAG = '-i' in sys.argv
 
 e = sys.exit
 
+def strip_slashes(s):
+    while True:
+      o = s
+      s = s.replace('//', '/')
+      if o == s:
+         return s
+
 def r(args, silent=False, title='', censor: list[str]=[]):
     if title == '' or VERBOSE_FLAG:
         title = ''.join(args)
         for i in censor:
             title = title.replace(i, '<SECRET>')
+        title = strip_slashes(title)
     
     print(colorama.Fore.LIGHTBLACK_EX + '> ' + title + colorama.Fore.RESET)
     try:
@@ -58,7 +66,7 @@ os.mkdir(f'{BUILD_FOLDER}/classes')
 os.mkdir(f'{BUILD_FOLDER}/generated')
 
 r(f'''{AAPT} package \\
-   -f -m \\
+   -f -m {AAPT_FLAGS} {AAPT_R_FLAGS} \\
    -J {BUILD_FOLDER}/generated \\
    -M AndroidManifest.xml \\
    -S res \\
@@ -74,11 +82,11 @@ if R_FLAG:
    print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
    e(0)
 
-r(f'''{JDK8_JAVAC} \\
-   -source 1.8 -target 1.8 \\
+r(f'''{JAVAC} \\
+   {JAVAC_FLAGS} \\
    -cp {ANDROID_JAR} \\
    -d {BUILD_FOLDER}/classes \\
-   {fd('java/', ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}
+   {fd(JAVA_FOLDER, ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}
    {D8} \\
    {fd(f'{BUILD_FOLDER}/classes', ext='class')} \\
    --lib {ANDROID_JAR} \\
@@ -86,15 +94,15 @@ r(f'''{JDK8_JAVAC} \\
    title='compiling java...')
 
 r(f'''{AAPT} package \\
-   -f -m \\
-   -S res/ \\
+   -f -m {AAPT_FLAGS} {AAPT_P_FLAGS} \\
+   -S {RES_FOLDER} \\
    -I {ANDROID_JAR} \\
    -M AndroidManifest.xml \\
    -F {BUILD_FOLDER}/app.unaligned.apk
    cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL}; cd ..
    
-   zipalign -f 4 {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk
-   apksigner sign --min-sdk-version 30 \\
+   zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk
+   apksigner sign {APKSIGNER_FLAGS} \\
    --ks {KEYSTORE['path']} \\
    --ks-pass pass:{KEYSTORE['pwd']} \\
    --ks-key-alias {KEYSTORE['alias']} \\
