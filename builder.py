@@ -9,18 +9,54 @@ from pathlib import Path
 
 import colorama
 
+# ===== DEFAULT CONFIGURATION =====
+ANDROID_JAR = '/home/dmy/coding/!toolchains/android/android-13/android.jar'
+
+BUILD_FOLDER = 'build/'
+RES_FOLDER = 'res/'
+JAVA_FOLDER = 'java/'
+
+OUTPUT_APK = 'huk.apk'
+
+KEYSTORE = {
+  'path': 'debug.keystore', # in the current directory
+  'pwd': 'android',
+  'alias': 'android',
+  'alias_pwd': 'android',
+}
+
+JAVAC = 'javac'
+JAVAC_FLAGS = '-source 1.8 -target 1.8'
+D8 = 'd8'
+
+AAPT = 'aapt'
+AAPT_FLAGS = ''
+AAPT_R_FLAGS = ''
+AAPT_P_FLAGS = ''
+
+APKSIGNER_FLAGS = '--min-sdk-version 30'
+ZIPALIGN_FLAGS = ''
+
+DEV_NULL_SHELL = '> /dev/null'
+
+if Path('custom_conf.py').exists():
+  from custom_conf import * # type: ignore
+
+if '-source' not in JAVAC_FLAGS:
+  JAVAC_FLAGS += '-source 1.8 '
+  
+if '-target' not in JAVAC_FLAGS:
+  JAVAC_FLAGS += '-target 1.8 '
+
+JAVAC_FLAGS = JAVAC_FLAGS.strip()
+
+# ===== END =====
+
 VERBOSE_FLAG = '-v' in sys.argv
 R_FLAG = '-R' in sys.argv
 INSTALL_FLAG = '-i' in sys.argv
 
-e = sys.exit
-
-def strip_slashes(s):
-    while True:
-      o = s
-      s = s.replace('//', '/')
-      if o == s:
-         return s
+er = colorama.Fore.RED + '[E] ' + colorama.Fore.RESET
 
 from typing import IO, Any, TypeAlias
 null = open(os.devnull, 'w')
@@ -31,13 +67,12 @@ def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=Non
         title = ''.join(args)
         for i in censor:
             title = title.replace(i, '<SECRET>')
-        title = strip_slashes(title)
     
     print(colorama.Fore.LIGHTBLACK_EX + '> ' + title + colorama.Fore.RESET)
     try:
         subprocess.run(args, shell=True, check=True, stdin=stdin, stdout=stdout, stderr=stderr)
     except subprocess.CalledProcessError as e:
-        e(e.returncode)
+        exit(e.returncode)
 
     if VERBOSE_FLAG: print()
 
@@ -52,8 +87,6 @@ def fd(where, ext='', sh=True):
    ar = [x.replace('$', '\\$') for x in ar]
 
    return ' '.join(ar)
-    
-from config import *
 
 start_time = time.time()
 
@@ -63,6 +96,21 @@ if Path(BUILD_FOLDER).exists():
 os.mkdir(f'{BUILD_FOLDER}/')
 os.mkdir(f'{BUILD_FOLDER}/classes')
 os.mkdir(f'{BUILD_FOLDER}/generated')
+
+if not Path(KEYSTORE['path']).exists():
+   if KEYSTORE['path'] == 'debug.keystore':
+      r(f'''keytool -genkey -v \
+  -keystore debug.keystore \
+  -alias android \
+  -storepass android \
+  -keypass android \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -dname "CN=Android Debug,O=Android,C=US"''', title='creating debug.keystore')
+   else:
+      print(er + f'custom keystore ({KEYSTORE['path']}) was not found!')
+      exit(1)
 
 r(f'''{AAPT} package \\
    -f -m {AAPT_FLAGS} {AAPT_R_FLAGS} \\
@@ -79,7 +127,7 @@ if R_FLAG:
    files = ''.join(files) if len(files) == 1 else files
 
    print(colorama.Fore.GREEN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + colorama.Fore.RESET)
-   e(0)
+   exit(0)
 
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
