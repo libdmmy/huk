@@ -10,6 +10,8 @@ from pathlib import Path
 # ===== DEFAULT CONFIGURATION =====
 ANDROID_JAR = '/home/dmy/coding/!toolchains/android/android-13/android.jar'
 
+# will be converted to $PWD/./build/
+# so /storage/huk/build will also be $PWD/storage/huk/build
 BUILD_FOLDER = 'build/'
 RES_FOLDER = 'res/'
 JAVA_FOLDER = 'java/'
@@ -51,12 +53,14 @@ if '-target' not in JAVAC_FLAGS:
   JAVAC_FLAGS += ' -target 1.8 '
 
 JAVAC_FLAGS = JAVAC_FLAGS.strip()
+BUILD_FOLDER = './' + BUILD_FOLDER
 
 
 # ===== CLI =====
 VERBOSE_FLAG = '-v' in sys.argv
 R_FLAG = '-R' in sys.argv
 INSTALL_FLAG = '-i' in sys.argv
+CLEAN_FLAG = '-c' in sys.argv
 
 
 # ===== COLORS =====
@@ -107,12 +111,13 @@ def fd(where, ext='', sh=True):
 start_time = time.time()
 
 # starting over
-if Path(BUILD_FOLDER).exists():
-   shutil.rmtree(BUILD_FOLDER)
+if CLEAN_FLAG:
+   if Path(BUILD_FOLDER).exists():
+      shutil.rmtree(BUILD_FOLDER)
 
-os.mkdir(f'{BUILD_FOLDER}/')
-os.mkdir(f'{BUILD_FOLDER}/classes')
-os.mkdir(f'{BUILD_FOLDER}/generated')
+   os.mkdir(f'{BUILD_FOLDER}/')
+   os.mkdir(f'{BUILD_FOLDER}/classes')
+   os.mkdir(f'{BUILD_FOLDER}/generated')
 
 # ensure we have a keystore
 if not Path(KEYSTORE['path']).exists():
@@ -152,12 +157,11 @@ if R_FLAG:
 
 libs = fd('libs/', ext='jar', sh=False).split()
 
-# compile all the java and convert to dex
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
    -cp {":".join(libs + [ANDROID_JAR])} \\
    -d {BUILD_FOLDER}/classes \\
-   {fd(JAVA_FOLDER, ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')}
+   {fd(JAVA_FOLDER, ext='java')} {fd(f'{BUILD_FOLDER}/generated', ext='java')} &&
    {D8} \\
    {fd(f'{BUILD_FOLDER}/classes', ext='class')} \\
    {' '.join(libs)} \\
@@ -172,9 +176,9 @@ r(f'''{AAPT} package \\
    -I {ANDROID_JAR} \\
    -M AndroidManifest.xml \\
    -F {BUILD_FOLDER}/app.unaligned.apk
-   cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL}; cd ..
+   cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..
    
-   zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk
+   zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk &&
    apksigner sign {APKSIGNER_FLAGS} \\
    --ks {KEYSTORE['path']} \\
    --ks-pass pass:{KEYSTORE['pwd']} \\
