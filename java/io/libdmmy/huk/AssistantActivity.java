@@ -8,6 +8,7 @@ import io.libdmmy.huk.utils.*;
 
 public class AssistantActivity extends Activity {
 	AssistantActivity me;
+	EditText mPrompt;
 	
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -23,6 +24,10 @@ public class AssistantActivity extends Activity {
 	@Override
 	protected void onStart() {
 		super.onStart();
+		
+		if (this.mPrompt != null) {
+			this.mPrompt.requestFocus();
+		}
 	}
 	
 	// ===== LAYOUT STUFF =====
@@ -31,8 +36,21 @@ public class AssistantActivity extends Activity {
 		l.setLayoutParams(LayoutUtils.rlmpmp());
 		
 		l.addView(buildHii());
+		l.addView(buildEditText());
 		
 		return l;
+	}
+	
+	public EditText buildEditText() {
+		mPrompt = new EditText(me);
+		
+		RelativeLayout.LayoutParams lp = LayoutUtils.rlmpwc();
+		lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+		mPrompt.setLayoutParams(lp);
+		
+		mPrompt.setFocusedByDefault(true);
+		
+		return mPrompt;
 	}
 	
 	public TextView buildHii() {
