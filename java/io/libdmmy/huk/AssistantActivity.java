@@ -3,6 +3,8 @@ package io.libdmmy.huk;
 import android.app.*;
 import android.graphics.*;
 import android.os.*;
+import android.view.View;
+import android.view.View.OnClickListener;
 import android.widget.*;
 import io.libdmmy.huk.utils.*;
 
@@ -35,6 +37,7 @@ public class AssistantActivity extends Activity {
 		RelativeLayout l = new RelativeLayout(me);
 		l.setLayoutParams(LayoutUtils.rlmpmp());
 		
+		l.addView(buildKaboom());
 		l.addView(buildHii());
 		l.addView(buildEditText());
 		
@@ -66,5 +69,23 @@ public class AssistantActivity extends Activity {
 		text.setLayoutParams(lp);
 		
 		return text;
+	}
+	
+	public Button buildKaboom() {
+		Button b = new Button(me);
+		
+		b.setOnClickListener(new OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				throw null;
+			}
+		});
+		b.setText("Kaboom?");
+		
+		RelativeLayout.LayoutParams lp = LayoutUtils.rlmpwc();
+		lp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+		b.setLayoutParams(lp);
+		
+		return b;
 	}
 }
