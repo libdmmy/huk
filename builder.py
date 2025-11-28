@@ -52,7 +52,7 @@ if '-source' not in JAVAC_FLAGS:
 if '-target' not in JAVAC_FLAGS:
   JAVAC_FLAGS += ' -target 1.8 '
 
-JAVAC_FLAGS = JAVAC_FLAGS.strip()
+JAVAC_FLAGS = JAVAC_FLAGS.strip().replace('  ', ' ')
 BUILD_FOLDER = './' + BUILD_FOLDER
 
 
@@ -155,7 +155,7 @@ if R_FLAG:
    print(CGRN + f'\nanalyzed resources in {round(built_time - start_time, 2)} seconds: {files}' + CRST)
    exit(0)
 
-libs = fd('libs/', ext='jar', sh=False).split()
+libs = fd(LIBS_FOLDER, ext='jar', sh=False).split()
 
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
