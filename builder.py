@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 # ===== DEFAULT CONFIGURATION =====
-ANDROID_JAR = '/home/dmy/coding/!toolchains/android/android-13/android.jar'
+ANDROID_JAR = '/home/d/.opt/android-11/android.jar'
 
 # will be converted to $PWD/./build/
 # so /storage/huk/build will also be $PWD/storage/huk/build
@@ -28,7 +28,7 @@ KEYSTORE = {
 }
 
 JAVAC = 'javac'
-JAVAC_FLAGS = '-source 1.8 -target 1.8'
+JAVAC_FLAGS = '-source 1.8 -target 1.8 -Xlint:deprecation'
 D8 = 'd8'
 
 AAPT = 'aapt'
@@ -48,7 +48,7 @@ if Path('custom_conf.py').exists():
 
 # by default, the code will be compiled in a good old 1.8 level
 if '-source' not in JAVAC_FLAGS:
-  JAVAC_FLAGS += ' -source 1.8 '  
+  JAVAC_FLAGS += ' -source 1.8 '
 if '-target' not in JAVAC_FLAGS:
   JAVAC_FLAGS += ' -target 1.8 '
 
@@ -84,7 +84,7 @@ def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=Non
         title = ''.join(args)
         for i in censor:
             title = title.replace(i, '<SECRET>')
-    
+
     print(CGRAY + '> ' + title + CRST)
     try:
         subprocess.run(args, shell=True, check=True, stdin=stdin, stdout=stdout, stderr=stderr)
@@ -97,7 +97,7 @@ def r(args, title='', censor: list[str]=[], stdin: _FILE=None, stdout: _FILE=Non
 def fd(where, ext='', sh=True):
    if sh and shutil.which('fd') != None:
       return f'$(fd {"--extension " + ext if ext.strip() != "" else ""} . {where})'
-   
+
    ar = list(set([str(x) for x in Path(where).rglob(f'*.{ext}' if ext.strip() != '' else '*')]))
    ar.sort()
 
@@ -177,9 +177,9 @@ r(f'''{AAPT} package \\
    -M AndroidManifest.xml \\
    -F {BUILD_FOLDER}/app.unaligned.apk
    cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..
-   
+
    zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk &&
-   apksigner sign {APKSIGNER_FLAGS} \\
+   JAVA_HOME=/usr/lib/jvm/java-11-openjdk apksigner sign {APKSIGNER_FLAGS} \\
    --ks {KEYSTORE['path']} \\
    --ks-pass pass:{KEYSTORE['pwd']} \\
    --ks-key-alias {KEYSTORE['alias']} \\
