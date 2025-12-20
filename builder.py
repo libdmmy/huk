@@ -31,7 +31,7 @@ JAVAC = 'javac'
 JAVAC_FLAGS = '-source 1.8 -target 1.8 -Xlint:deprecation'
 D8 = 'd8'
 
-AAPT = 'aapt'
+AAPT2 = 'aapt2'
 AAPT_FLAGS = ''
 AAPT_R_FLAGS = '' # on R.java stage
 AAPT_P_FLAGS = '' # on package stage
@@ -118,6 +118,7 @@ if CLEAN_FLAG:
    os.mkdir(f'{BUILD_FOLDER}/')
    os.mkdir(f'{BUILD_FOLDER}/classes')
    os.mkdir(f'{BUILD_FOLDER}/generated')
+   os.mkdir(f'{BUILD_FOLDER}/resources')
 
 # ensure we have a keystore
 if not Path(KEYSTORE['path']).exists():
@@ -135,14 +136,15 @@ if not Path(KEYSTORE['path']).exists():
       print(er + f'custom keystore ({KEYSTORE['path']}) was not found!')
       exit(1)
 
-# create R.java with all the resources' ids
-r(f'''{AAPT} package \\
-   -f -m {AAPT_FLAGS} {AAPT_R_FLAGS} \\
-   -J {BUILD_FOLDER}/generated \\
-   -M AndroidManifest.xml \\
-   -S res \\
+# compile early apk and create R.java
+r(f'''{AAPT2} compile -o {BUILD_FOLDER}/resources.zip --dir {RES_FOLDER}
+   {AAPT2} link {BUILD_FOLDER}/resources.zip \\
+   {AAPT_FLAGS} \\
+   -o {BUILD_FOLDER}/app.unaligned.apk \\
+   --java {BUILD_FOLDER}/generated \\
+   --manifest AndroidManifest.xml \\
    -I {ANDROID_JAR}''',
-   title='analyzing resources...')
+   title='compiling resources...')
 
 # if we only asked to create R.java
 # './builder.py -R'
@@ -170,13 +172,7 @@ r(f'''{JAVAC} \\
    title='compiling java...')
 
 # create apk, add classes.dex to it, zipalign and sign it
-r(f'''{AAPT} package \\
-   -f -m {AAPT_FLAGS} {AAPT_P_FLAGS} \\
-   -S {RES_FOLDER} \\
-   -I {ANDROID_JAR} \\
-   -M AndroidManifest.xml \\
-   -F {BUILD_FOLDER}/app.unaligned.apk
-   cd {BUILD_FOLDER}; {AAPT} add app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..
+r(f'''cd {BUILD_FOLDER}; zip -uj app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..
 
    zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk &&
    JAVA_HOME=/usr/lib/jvm/java-11-openjdk apksigner sign {APKSIGNER_FLAGS} \\
