@@ -8,5 +8,9 @@
 /.classpath
 /.project
 
+# intellij idea
+/.idea/
+/*.iml
+
 # python's bullshit
 **/__pycache__
