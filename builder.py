@@ -102,7 +102,7 @@ def fd(where, ext='', sh=True):
    ar.sort()
 
    # a little hack to make sh happy
-   ar = [x.replace('$', '\\$') for x in ar]
+   ar = [f'\'{x}\'' for x in ar]
 
    return ' '.join(ar)
 
@@ -118,7 +118,6 @@ if CLEAN_FLAG:
    os.mkdir(f'{BUILD_FOLDER}/')
    os.mkdir(f'{BUILD_FOLDER}/classes')
    os.mkdir(f'{BUILD_FOLDER}/generated')
-   os.mkdir(f'{BUILD_FOLDER}/resources')
 
 # ensure we have a keystore
 if not Path(KEYSTORE['path']).exists():
@@ -136,7 +135,7 @@ if not Path(KEYSTORE['path']).exists():
       print(er + f'custom keystore ({KEYSTORE['path']}) was not found!')
       exit(1)
 
-# compile early apk and create R.java
+# create early apk and create R.java
 r(f'''{AAPT2} compile -o {BUILD_FOLDER}/resources.zip --dir {RES_FOLDER}
    {AAPT2} link {BUILD_FOLDER}/resources.zip \\
    {AAPT_FLAGS} \\
@@ -146,8 +145,8 @@ r(f'''{AAPT2} compile -o {BUILD_FOLDER}/resources.zip --dir {RES_FOLDER}
    -I {ANDROID_JAR}''',
    title='compiling resources...')
 
-# if we only asked to create R.java
-# './builder.py -R'
+# stop if we only asked to create R.java
+# e.g. './builder.py -R'
 if R_FLAG:
    built_time = time.time()
 
@@ -159,6 +158,7 @@ if R_FLAG:
 
 libs = fd(LIBS_FOLDER, ext='jar', sh=False).split()
 
+# compile java
 r(f'''{JAVAC} \\
    {JAVAC_FLAGS} \\
    -cp {":".join(libs + [ANDROID_JAR])} \\
@@ -168,20 +168,20 @@ r(f'''{JAVAC} \\
    {fd(f'{BUILD_FOLDER}/classes', ext='class')} \\
    {' '.join(libs)} \\
    --lib {ANDROID_JAR} \\
-   --output {BUILD_FOLDER}/''',
+   --output {BUILD_FOLDER}/
+
+   cd {BUILD_FOLDER}; zip -uj app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..''',
    title='compiling java...')
 
-# create apk, add classes.dex to it, zipalign and sign it
-r(f'''cd {BUILD_FOLDER}; zip -uj app.unaligned.apk classes.dex {DEV_NULL_SHELL} && cd ..
-
-   zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk &&
+# zipalign and sign it
+r(f'''zipalign -f 4 {ZIPALIGN_FLAGS} {BUILD_FOLDER}/app.unaligned.apk {BUILD_FOLDER}/app.unsigned.apk &&
    JAVA_HOME=/usr/lib/jvm/java-11-openjdk apksigner sign {APKSIGNER_FLAGS} \\
    --ks {KEYSTORE['path']} \\
    --ks-pass pass:{KEYSTORE['pwd']} \\
    --ks-key-alias {KEYSTORE['alias']} \\
    --key-pass pass:{KEYSTORE['alias_pwd']} \\
    --out {BUILD_FOLDER}/{OUTPUT_APK} {BUILD_FOLDER}/app.unsigned.apk''',
-   title='making apk...', censor=[KEYSTORE['pwd'], KEYSTORE['alias_pwd']])
+   title='some final touches...', censor=[KEYSTORE['pwd'], KEYSTORE['alias_pwd']])
 
 # that's it
 built_time = round(time.time() - start_time, 2)
