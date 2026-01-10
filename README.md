@@ -8,6 +8,6 @@ please note that huk is in very early stage, not ready for serious projects, bec
 - the code can be painful to look at
 
 though there are some advantages:
-- only requires zip, aapt2, apksigner, zipalign, javac (and maybe keytool) binaries for complete build
+- only requires android.jar (preferably from sdk 30) zip, aapt2, apksigner, zipalign, javac (and maybe keytool) binaries for complete build
 - pretty fast build (3-5 secs of clean build on i3-2100 machine)
 - can do build in termux (though you have to do setenforce 0 to be able to autoinstall built app)
